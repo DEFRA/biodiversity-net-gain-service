@@ -1,6 +1,7 @@
 import { getBearerToken } from '@defra/bng-utils-lib'
 import { BACKEND_API } from './config.js'
 
+const TOKEN_EXPIRY_BUFFER_SECONDS = 300
 let cache = { token: null, expiresAt: 0 }
 
 export const getBackendApiToken = async () => {
@@ -15,7 +16,7 @@ export const getBackendApiToken = async () => {
   })
   cache = {
     token: data.access_token,
-    expiresAt: Date.now() + (data.expires_in - 300) * 1000
+    expiresAt: Date.now() + (data.expires_in - TOKEN_EXPIRY_BUFFER_SECONDS) * 1000
   }
   return cache.token
 }
