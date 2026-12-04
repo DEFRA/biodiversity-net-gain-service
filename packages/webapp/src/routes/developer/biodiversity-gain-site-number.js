@@ -1,6 +1,8 @@
 import constants from '../../utils/constants.js'
 import { BACKEND_API } from '../../utils/config.js'
 import { deleteBlobFromContainers } from '../../utils/azure-storage.js'
+import { getBackendApiToken } from '../../utils/backend-api-token.js'
+import { logger } from '@defra/bng-utils-lib'
 import wreck from '@hapi/wreck'
 
 const getGainSiteApiUrl = bgsNumber => {
@@ -26,10 +28,11 @@ const getStatusErrorMessage = status => {
       return 'There was a problem checking your gain site reference - please try again later.'
   }
 }
-
+const getBackendApiHeaders = async () => ({
+  Authorization: `Bearer ${await getBackendApiToken()}`
+})
 const checkBGSNumber = async (bgsNumber, hrefId) => {
   let errorText
-
   // Allow a specific mock value for acceptance tests so that we don't need to add test
   // values to the production system. If mock value is set and matches what is entered,
   // then don't call API and don't raise an error
@@ -41,19 +44,18 @@ const checkBGSNumber = async (bgsNumber, hrefId) => {
     errorText = 'Enter your biodiversity gain site number'
   } else {
     const gainsiteUrl = getGainSiteApiUrl(bgsNumber)
-
     try {
+      logger.info(`Calling gain site API: ${gainsiteUrl.host}`)
       const { payload } = await wreck.get(gainsiteUrl.href, {
         json: true,
-        headers: {
-          'Ocp-Apim-Subscription-Key': BACKEND_API.SUBSCRIPTION_KEY
-        }
+        headers: await getBackendApiHeaders()
       })
 
       if (payload.gainsiteStatus !== 'Registered') {
         errorText = getStatusErrorMessage(payload.gainsiteStatus)
       }
     } catch (err) {
+      logger.error(`Gain site API call failed: ${err.output?.statusCode ?? ''} ${err.message}`)
       errorText = 'The gain site reference was not recognised - enter a reference for an approved gain site.'
     }
   }
